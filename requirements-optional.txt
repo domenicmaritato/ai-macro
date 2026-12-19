@@ -1,0 +1,3 @@
+# Only needed for targets like "text:Accept" (finding a button by the words on it).
+# Large download (pulls in PyTorch).
+easyocr>=1.7

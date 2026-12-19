@@ -1,0 +1,8 @@
+pyautogui>=0.9.54
+requests>=2.31
+opencv-python>=4.8
+numpy>=1.24
+pillow>=10.0
+pynput>=1.7.6
+# Only used on Windows, and only if "Use DirectInput" is ticked in Settings (for games):
+pydirectinput>=1.0.4; sys_platform == "win32"
