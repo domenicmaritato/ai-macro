@@ -1,98 +1,192 @@
 # AI Macro
 
-Describe a macro in plain English. A **local** AI (Ollama, nothing sent to Claude/ChatGPT) turns it
-into steps, and ordinary code carries them out with your keyboard and mouse.
+A Python macro program that uses AI to turn plain English instructions into keyboard and mouse actions. I built this using Ollama so everything runs locally without needing an API key or an internet connection after setup.
 
-> "Hold W. When the green button shows up, click it, then hold W for 5 seconds. Keep doing that."
+For example, you can type:
 
-The AI never touches your mouse or keyboard. It only writes a list of steps; the app checks that
-list against a fixed set of allowed actions and then runs it. You see the plan before it starts.
+> Hold W until the green button appears, click it, then hold W for 5 seconds and repeat.
 
-## Setup (once)
+The AI generates a list of instructions, and the program executes them. You can preview the instructions before running them or save them as a macro to use later.
 
-1. **Python 3.10+** from python.org. On Linux also `sudo apt install python3-tk` (and use an X11 session).
-2. **Ollama** from https://ollama.com, then in a terminal:
-   ```
-   ollama pull qwen2.5:7b        # reads your sentence and writes the steps
-   ollama pull qwen2.5vl:7b      # optional: finds things by description (wants ~8 GB VRAM)
-   ```
-3. **Open this folder in VS Code** (File > Open Folder), then open a terminal (Ctrl+`) and run:
-   ```
-   python -m venv .venv
-   # Windows:  .venv\Scripts\activate        Mac/Linux:  source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
-   If VS Code asks which interpreter to use, pick the one in `.venv`.
-4. **Run it:** press **F5** (or `python main.py`).
+## Features
 
-Mac only: allow your terminal / VS Code under System Settings > Privacy & Security >
-**Accessibility**, **Screen Recording** and **Input Monitoring**.
+- Generate macros using plain English
+- Automate keyboard and mouse inputs
+- Find objects on the screen using image matching, colors, OCR, or AI vision
+- Save and reuse macros without running the AI again
+- Repeat actions a certain number of times or indefinitely
+- DirectInput support for games that don't recognize normal keyboard inputs
+- Runs locally using Ollama
 
-## Using it
+## Installation
 
-1. Type what you want. Press **Preview only** to see the plan, or **Plan + Run**.
-2. A countdown starts (default 5 s). **Click into the window you want to control.**
-3. Stop any time with the red **STOP** button, the **F8** key, or by slamming the mouse into a screen corner.
-4. Like a plan? Type a name and **Save macro**. Saved macros run instantly without the AI.
+### Requirements
 
-### How "the green button" is found
+- Python 3.10 or newer
+- [Ollama](https://ollama.com)
+- VS Code (optional)
 
-The first rule that applies wins:
+### Setup
 
-| You say | How it's found | Speed |
-|---|---|---|
-| a name you taught (Teach tab: type a name, drag a box around it once) | image matching | instant |
-| `text:Accept` / "the button that says Accept" | OCR (needs `pip install -r requirements-optional.txt`) | ~1-3 s |
-| a colour word: red orange yellow green blue purple pink | colour blob | instant |
-| anything else ("the settings gear") | local vision model; result is remembered as an image, so it's instant next time | 1-5 s first time |
+Install the main AI model:
 
-Nothing ever needs to be uploaded or screenshotted by the user.
-
-### Things you can ask for
-
-type text, press keys, key combos (Ctrl+S), wait, click (left/right/double), scroll, wait until
-something appears or disappears, hold a key for N seconds, hold a key *until* something appears,
-and repeat any of that N times or forever.
-
-## Settings worth knowing
-
-Edit in the Settings tab, or `data/config.json` (created on first run):
-
-- **Game mode (DirectInput)**: many games ignore normal key presses. Tick this on Windows. Some online games forbid automation, so check the rules.
-- `vision_coord_space`: if vision-found clicks land in the wrong place, change `"pixels"` to `"relative_1000"`.
-- `color_min_area`, `image_confidence`: raise if it finds false matches, lower if it misses.
-- `stop_hotkey`: default `f8`.
-
-## When something misbehaves
-
-Run the finder on its own and look at the picture it saves:
-
-```
-python test_find.py "green button"      # saves data/debug/last_find.png with a red box
+```bash
+ollama pull qwen2.5:7b
 ```
 
-Run the tests: `python -m unittest discover -s tests -t .` (or use VS Code's Testing panel).
+If you want to use AI vision for finding objects on the screen, install this model too:
 
-| Problem | Fix |
+```bash
+ollama pull qwen2.5vl:7b
+```
+
+The vision model is optional and works best with around 8 GB of VRAM.
+
+Open the project folder in VS Code and create a virtual environment:
+
+```bash
+python -m venv .venv
+```
+
+Activate it on Windows:
+
+```bash
+.venv\Scripts\activate
+```
+
+Or on Mac/Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+Install the dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+For optional OCR support:
+
+```bash
+pip install -r requirements-optional.txt
+```
+
+On Linux, you may also need to install Tkinter and use an X11 session:
+
+```bash
+sudo apt install python3-tk
+```
+
+On Mac, make sure your terminal or VS Code has Accessibility, Screen Recording, and Input Monitoring permissions.
+
+## Running the Program
+
+```bash
+python main.py
+```
+
+You can also press F5 in VS Code.
+
+## How to Use
+
+1. Enter a description of the macro you want to create.
+2. Click Preview only to check the generated instructions or Plan + Run to start it.
+3. Switch to the window you want to automate during the countdown.
+4. Press F8, click STOP, or move your mouse into a screen corner to stop the macro.
+5. If the macro works, give it a name and save it for later.
+
+## Screen Detection
+
+The program uses a few different methods to find things on the screen.
+
+| Method | How it works |
 |---|---|
-| "Can't reach Ollama" | Open the Ollama app or run `ollama serve` |
-| "doesn't have the model" | `ollama pull <name shown>` |
-| Model keeps producing bad plans | Reword shorter, or try `llama3.1:8b` in Settings |
-| Keys do nothing in a game | Tick Game mode |
-| Clicks land in the wrong spot | Windows display scaling is handled; on a multi-monitor setup only the primary screen is searched |
-| Vision finds the wrong thing | Forget it in the Teach tab, then Teach it yourself |
+| Image matching | Matches an image saved through the Teach tab |
+| OCR | Finds specific text on the screen |
+| Color detection | Finds objects based on their color |
+| AI vision | Uses a local vision model to find objects based on a description |
 
-## Layout
+The program tries these methods in order. Objects found using AI vision are saved as images so they can be found faster the next time.
+
+## Supported Actions
+
+- Typing text
+- Pressing and holding keys
+- Keyboard shortcuts
+- Left, right, and double clicking
+- Scrolling
+- Waiting for a set amount of time
+- Waiting for an object to appear or disappear
+- Repeating actions
+
+## Settings
+
+Settings can be changed through the Settings tab or directly in `data/config.json`.
+
+- `vision_coord_space` - Coordinate format used by the vision model.
+- `color_min_area` - Minimum size of a detected color.
+- `image_confidence` - How closely an image needs to match.
+- `stop_hotkey` - Key used to stop a macro (F8 by default).
+- Game mode - Uses DirectInput instead of normal keyboard inputs on Windows.
+
+Some games do not allow macros or automation, so check their rules before using it.
+
+## Troubleshooting
+
+If Ollama isn't connecting, make sure it's running:
+
+```bash
+ollama serve
+```
+
+If a model is missing, install it using `ollama pull` followed by the model name.
+
+If the AI generates incorrect instructions, try simplifying your prompt or switching to another model such as `llama3.1:8b`.
+
+If screen detection isn't working, you can test it separately:
+
+```bash
+python test_find.py "green button"
+```
+
+This saves a debug image to `data/debug/last_find.png` showing what the program detected.
+
+Currently, screen detection only searches the primary monitor.
+
+## Running Tests
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
+## Project Structure
 
 ```
-main.py              start here
-test_find.py         debug a target
-macro_app/
-  planner.py         sentence -> validated steps (Ollama)
-  runner.py          executes steps, always releases held keys
-  finder.py          image / OCR / colour / vision lookup
-  inputs.py          pyautogui / pydirectinput wrapper
-  gui.py             the window
-  storage.py         taught targets + saved macros (in data/)
-tests/               unit tests (no screen or Ollama needed)
+ai-macro/
+├── main.py
+├── test_find.py
+├── requirements.txt
+├── requirements-optional.txt
+├── macro_app/
+│   ├── planner.py
+│   ├── runner.py
+│   ├── finder.py
+│   ├── inputs.py
+│   ├── gui.py
+│   ├── storage.py
+│   ├── config.py
+│   ├── ollama.py
+│   ├── screen.py
+│   └── errors.py
+├── data/
+└── tests/
 ```
+
+## Built With
+
+- Python
+- Tkinter
+- Ollama
+- PyAutoGUI
+- PyDirectInput
