@@ -8,6 +8,10 @@ For example, you can type:
 
 The AI generates a list of instructions, and the program executes them. You can preview the instructions before running them or save them as a macro to use later.
 
+## Demo
+
+https://github.com/user-attachments/assets/0e0d2f43-84f1-4185-9e0b-f88cedd3dd18
+
 ## Features
 
 - Generate macros using plain English
