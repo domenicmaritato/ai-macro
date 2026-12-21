@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -13,30 +14,45 @@ CONFIG_FILE = DATA_DIR / "config.json"
 DEFAULTS = {
     # --- local AI (Ollama) ---
     "ollama_url": "http://localhost:11434",
-    "planner_model": "qwen2.5:7b",       # turns your sentence into steps
-    "vision_model": "qwen2.5vl:7b",      # finds things by description (fallback)
-    "plan_retries": 2,                   # re-ask the model this many times if its JSON is bad
+    "planner_model": "qwen2.5:7b",
+    "vision_model": "qwen2.5vl:7b",
+    "plan_retries": 2,
 
     # --- input ---
-    "use_directinput": False,            # Windows games: use pydirectinput instead of pyautogui
-    "stop_hotkey": "f8",                 # global stop key (needs pynput)
-    "countdown_seconds": 5,              # time to click into the target window before it starts
+    "use_directinput": False,
+    "stop_hotkey": "f8",
+    "countdown_seconds": 5,
+    "randomness_enabled": True,
+    "randomness_min": 0.10,
+    "randomness_max": 0.20,
 
     # --- finding things on screen ---
-    "image_confidence": 0.85,            # 0..1, how closely a taught image must match
-    "color_min_area": 400,               # smallest blob (pixels) that counts as "the green button"
-    "poll_interval": 0.3,                # seconds between screen checks while waiting
-    "click_timeout": 5,                  # how long a click waits for its target to appear
-    "default_timeout": 600,              # how long wait_for / hold_until wait by default
+    "image_confidence": 0.85,
+    "color_min_area": 400,
+    "poll_interval": 0.3,
+    "click_timeout": 5,
+    "default_timeout": 600,
     "ocr_gpu": False,
 
     # --- vision fallback ---
     "vision_enabled": True,
-    "vision_auto_save": True,            # remember what vision found as a fast image template
-    "vision_coord_space": "pixels",      # or "relative_1000" if clicks land in the wrong place
-    "vision_max_side": 1280,             # screenshots are shrunk to this before the model sees them
-    "vision_min_interval": 1.5,          # don't ask the vision model more often than this
+    "vision_auto_save": True,
+    "vision_coord_space": "pixels",
+    "vision_max_side": 1280,
+    "vision_min_interval": 1.5,
 }
+
+
+def validate_randomness(minimum, maximum) -> tuple[float, float]:
+    try:
+        low, high = float(minimum), float(maximum)
+    except (ValueError, TypeError):
+        raise ValueError("Enter numeric minimum and maximum delays.") from None
+    if not (math.isfinite(low) and math.isfinite(high)):
+        raise ValueError("Delays must be finite numbers.")
+    if not 0 <= low <= high <= 10:
+        raise ValueError("Use delays from 0 to 10 seconds, with minimum <= maximum.")
+    return low, high
 
 
 def ensure_dirs() -> None:

@@ -1,10 +1,12 @@
 """Runs a validated list of steps."""
 from __future__ import annotations
 
+import random
 import threading
 import time
 
 from . import planner
+from .config import DEFAULTS, validate_randomness
 from .errors import AppError, MacroError
 from .inputs import Inputs
 
@@ -17,18 +19,35 @@ class Runner:
         self.stop = threading.Event()
         self.inputs = None
         self._held: set = set()
+        self._seen_input = False
+        self._randomness = False
+        self._delay_range = (0.1, 0.2)
 
     # ------------------------------------------------------------ public
     def run(self, steps: list) -> None:
         """Blocking. Always releases any keys it was holding, however it ends."""
         self._held = set()
+        self._seen_input = False
         try:
-            self.inputs = Inputs(self.cfg.get("use_directinput", False))
+            self._randomness = self.cfg.get("randomness_enabled", True)
+            if self._randomness:
+                self._delay_range = validate_randomness(
+                    self.cfg.get("randomness_min", DEFAULTS["randomness_min"]),
+                    self.cfg.get("randomness_max", DEFAULTS["randomness_max"]),
+                )
+            self.inputs = Inputs(
+                self.cfg.get("use_directinput", False),
+                before_input=self._before_input if self._randomness else None,
+                wait=self._sleep,
+            )
+            if self._randomness:
+                low, high = self._delay_range
+                self.log(f"Input randomness: {low:.2f}-{high:.2f}s")
             self._run_steps(steps)
             self.log("Stopped." if self.stop.is_set() else "Finished.")
         except AppError as e:
             self.log(f"Stopped: {e}")
-        except Exception as e:   # includes pyautogui.FailSafeException
+        except Exception as e:
             name = type(e).__name__
             if name == "FailSafeException":
                 self.log("Stopped: the mouse hit a screen corner (safety stop).")
@@ -47,22 +66,31 @@ class Runner:
         self._held.clear()
 
     def _sleep(self, seconds: float):
-        end = time.time() + seconds
-        while time.time() < end and not self.stop.is_set():
-            time.sleep(min(0.05, max(0.0, end - time.time())))
+        self.stop.wait(max(0.0, seconds))
+
+    def _before_input(self) -> bool:
+        """Add extra delay before every logical input after the first."""
+        if self.stop.is_set():
+            return False
+        if self._seen_input:
+            self._sleep(random.uniform(*self._delay_range))
+        if self.stop.is_set():
+            return False
+        self._seen_input = True
+        return True
 
     def _poll(self, target: str, timeout: float, until_present: bool = True):
         """Wait until the target is present (or gone). Returns the Match / True, or None on timeout/stop."""
-        end = time.time() + timeout
+        end = time.monotonic() + timeout
         while not self.stop.is_set():
             match = self.finder.find(target)
             if until_present and match:
                 return match
             if not until_present and not match:
                 return True
-            if time.time() >= end:
+            if time.monotonic() >= end:
                 return None
-            time.sleep(float(self.cfg["poll_interval"]))
+            self._sleep(float(self.cfg["poll_interval"]))
         return None
 
     def _run_steps(self, steps: list):
@@ -103,8 +131,8 @@ class Runner:
                 return
             if not match:
                 raise MacroError(f"couldn't find '{s['target']}' on screen")
-            self.inputs.click(match.x, match.y, s.get("button", "left"), s.get("clicks", 1))
-            self.log(f"   clicked at ({match.x}, {match.y}) [{match.source}]")
+            if self.inputs.click(match.x, match.y, s.get("button", "left"), s.get("clicks", 1)):
+                self.log(f"   clicked at ({match.x}, {match.y}) [{match.source}]")
         elif a == "wait_for":
             timeout = s.get("timeout") or default_timeout
             if not self._poll(s["target"], timeout) and not self.stop.is_set():
@@ -128,7 +156,8 @@ class Runner:
             raise MacroError(f"don't know how to do '{a}'")
 
     def _hold(self, key: str, while_held):
-        self.inputs.key_down(key)
+        if not self.inputs.key_down(key):
+            return
         self._held.add(key)
         try:
             while_held()

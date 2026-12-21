@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import planner, screen
-from .config import save_config
+from .config import save_config, validate_randomness
 from .errors import AppError
 from .finder import Finder
 from .runner import Runner
@@ -56,7 +56,7 @@ class App:
         r = self.root
         r.title("AI Macro")
         r.attributes("-topmost", True)
-        r.geometry("600x820")
+        r.geometry("620x930")
         pad = {"padx": 8, "pady": 4}
 
         ttk.Label(r, text="What should it do?").pack(anchor="w", **pad)
@@ -146,11 +146,39 @@ class App:
                                           ("Countdown (s)", self.var_count)], start=3):
             ttk.Label(f, text=label).grid(row=i, column=0, sticky="w", padx=6, pady=2)
             ttk.Entry(f, textvariable=var, width=26).grid(row=i, column=1, sticky="w", pady=2)
+        self.var_random = tk.BooleanVar(value=self.cfg.get("randomness_enabled", True))
+        self.var_random_min = tk.StringVar(value=str(self.cfg.get("randomness_min", 0.10)))
+        self.var_random_max = tk.StringVar(value=str(self.cfg.get("randomness_max", 0.20)))
+
+        ttk.Separator(f, orient="horizontal").grid(
+            row=6, column=0, columnspan=2, sticky="ew", padx=6, pady=5)
+        ttk.Checkbutton(f, text="Enable input timing randomness",
+                        variable=self.var_random).grid(
+            row=7, column=0, columnspan=2, sticky="w", padx=6, pady=2)
+        for i, (label, var) in enumerate([
+            ("Minimum extra delay (s)", self.var_random_min),
+            ("Maximum extra delay (s)", self.var_random_max),
+        ], start=8):
+            ttk.Label(f, text=label).grid(row=i, column=0, sticky="w", padx=6, pady=2)
+            ttk.Spinbox(f, textvariable=var, from_=0.0, to=10.0, increment=0.01,
+                        format="%.2f", width=12).grid(row=i, column=1, sticky="w", pady=2)
+        ttk.Label(f, text="Extra delay between inputs. Changes apply to the next run.",
+                  wraplength=540).grid(row=10, column=0, columnspan=2,
+                                       sticky="w", padx=6, pady=2)
         ttk.Button(f, text="Save settings", command=self._save_settings).grid(
-            row=6, column=0, columnspan=2, sticky="w", padx=6, pady=6)
+            row=11, column=0, columnspan=2, sticky="w", padx=6, pady=6)
 
     # ------------------------------------------------------------ settings
     def _save_settings(self):
+        try:
+            low, high = validate_randomness(self.var_random_min.get(), self.var_random_max.get())
+        except ValueError as e:
+            messagebox.showerror("Invalid input timing", str(e))
+            return
+
+        self.cfg["randomness_enabled"] = self.var_random.get()
+        self.cfg["randomness_min"] = low
+        self.cfg["randomness_max"] = high
         self.cfg["use_directinput"] = self.var_di.get()
         self.cfg["vision_enabled"] = self.var_vision.get()
         self.cfg["vision_auto_save"] = self.var_autosave.get()
